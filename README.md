@@ -1,8 +1,8 @@
 # Conference Timer 🕒
 
-A professional, distraction-free countdown timer designed specifically for conference speakers, presenters, and organizers. 
+[English](README.md) | [正體中文 (zh-TW)](README.zh-TW.md) | [简体中文 (zh-CN)](README.zh-CN.md)
 
-Built with a focus on high visibility and simplicity, this tool ensures your sessions stay on track without the clutter of ads or complex configurations.
+A professional, distraction-free countdown timer designed for conference speakers and organizers. Built as a **completely self-contained, single `index.html` file** with **no external audio or image dependencies**, it is 100% portable and ready for offline use to keep your presentations perfectly on track.
 
 [**🚀 Live Demo**](https://sylphlin.github.io/conference-timer/)
 
@@ -10,13 +10,13 @@ Built with a focus on high visibility and simplicity, this tool ensures your ses
 
 ## Why Conference Timer?
 
+- **Zero Dependencies & Offline-Ready**: Does not rely on any external sound or image files. The entire application is contained in a single `index.html` file that is highly portable and works completely offline.
 - **Stage-based Settings**: Configure four distinct stages (**Start**, **Yellow**, **Red**, **Timeout**) with custom thresholds.
 - **Advanced Alert Sounds**: Choice of professional synthesized sounds, including a crisp **Service Desk Bell** (additive synthesis) and a deep **Orchestral Gong** (FM/Impact synthesis).
 - **Customizable Repetitions**: Set alerts to repeat 1, 2, or 3 times for each stage.
 - **Visual Confidence**: Each stage in settings features a color-coded swatch matching the progress bar.
 - **Validation**: Built-in validation ensures logical timing (Red < Yellow).
 - **Zero Distractions**: No ads, no pop-ups, and no secondary functions. Purely focused on time.
-- **Privacy First**: Runs entirely in your browser. No data leaves your machine.
 - **Portable**: A single `index.html` file. No installation required.
 
 ## Key Features
@@ -34,9 +34,8 @@ Built with a focus on high visibility and simplicity, this tool ensures your ses
 
 ## Quick Start
 
-1. Download the `index.html` file.
-2. Open it in any modern web browser.
-3. (Optional) Append `?t=20m` to the URL to set a 20-minute countdown.
+1. Open the [**🚀 Live Demo**](https://sylphlin.github.io/conference-timer/) directly in your browser, or download `index.html` to run it completely offline.
+2. (Optional) Append `?t=20m` (e.g. `index.html?t=20m`) to the URL to instantly set a 20-minute countdown.
 
 ## Keyboard Shortcuts
 
