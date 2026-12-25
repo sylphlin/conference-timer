@@ -27,7 +27,7 @@ A sleek, high-performance web application designed for conference speakers and o
 - **Alert System**:
   - **Stages**: Start, Yellow, Red.
   - **Sound Types**: N/A, Bell (Service Desk style), Gong (Orchestral Strike).
-  - **Repetition**: Alerts can repeat 1, 2, or 3 times with intelligent spacing (0.8s for Bell, 4.5s for Gong).
+  - **Repetition**: Alerts can repeat 1, 2, or 3 times with intelligent spacing (0.22s for Bell, 4.5s for Gong).
 - **Overtime Behavior**:
   - Displays `+MM:SS` format.
   - Caps at `+99:99`.

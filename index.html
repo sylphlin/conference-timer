@@ -865,6 +865,7 @@
 
         this.lastAlertStage = null; // null, 'yellow', 'red', 'timeout'
         this.audioCtx = null;
+        this.noiseBuffer = null;
 
         this.init();
       }
@@ -883,12 +884,29 @@
         this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       }
 
+      getNoiseBuffer() {
+        if (this.noiseBuffer) return this.noiseBuffer;
+        const length = Math.ceil(this.audioCtx.sampleRate * 4.0);
+        const buffer = this.audioCtx.createBuffer(2, length, this.audioCtx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = buffer.getChannelData(ch);
+          for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+        }
+        this.noiseBuffer = buffer;
+        return buffer;
+      }
+
       playAlert(type, count) {
         if (type === 'none') return;
         this.initAudio();
+        if (this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume();
+        }
         
         const now = this.audioCtx.currentTime;
-        const spacing = type === 'gong' ? 4.5 : 0.8;
+        const spacing = type === 'gong' ? 4.5 : 0.22;
         for (let i = 0; i < count; i++) {
           const delay = i * spacing;
           if (type === 'bell') this.triggerBell(now + delay);
@@ -914,32 +932,63 @@
         osc.stop(time + duration);
       }
 
-      playFM(cRatio, mRatio, modIndex, baseFreq, duration, vol, time, dest) {
-        const carrier = this.audioCtx.createOscillator();
-        const modulator = this.audioCtx.createOscillator();
-        const modGain = this.audioCtx.createGain();
-        const envGain = this.audioCtx.createGain();
+      applyGainEnvelope(param, time, points) {
+        param.setValueAtTime(points[0][1], time + points[0][0]);
+        for (let i = 1; i < points.length; i++) {
+          param.linearRampToValueAtTime(points[i][1], time + points[i][0]);
+        }
+      }
 
-        modulator.frequency.setValueAtTime(baseFreq * mRatio, time);
-        modGain.gain.setValueAtTime(baseFreq * mRatio * modIndex, time);
-        modulator.connect(modGain);
-        modGain.connect(carrier.frequency);
+      playModalTone(f0, f1, pan, knots, amps, time, dest) {
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        const endOffset = knots[knots.length - 1];
 
-        carrier.frequency.setValueAtTime(baseFreq * cRatio, time);
-        carrier.type = 'sine';
-        modulator.type = 'sine';
-        
-        envGain.gain.setValueAtTime(0, time);
-        envGain.gain.linearRampToValueAtTime(vol, time + 0.02);
-        envGain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f0, time);
+        osc.frequency.exponentialRampToValueAtTime(f1, time + 2.6);
 
-        carrier.connect(envGain);
-        envGain.connect(dest);
+        const points = [[0, 0], ...knots.map((k, i) => [Math.max(0.004, k), amps[i]])];
+        this.applyGainEnvelope(gain.gain, time, points);
 
-        modulator.start(time);
-        carrier.start(time);
-        modulator.stop(time + duration);
-        carrier.stop(time + duration);
+        osc.connect(gain);
+        if (this.audioCtx.createStereoPanner) {
+          const panner = this.audioCtx.createStereoPanner();
+          panner.pan.setValueAtTime(pan, time);
+          gain.connect(panner);
+          panner.connect(dest);
+        } else {
+          gain.connect(dest);
+        }
+
+        osc.start(time);
+        osc.stop(time + endOffset + 0.05);
+      }
+
+      playNoiseBand(lowHz, highHz, points, time, dest) {
+        const source = this.audioCtx.createBufferSource();
+        const hp = this.audioCtx.createBiquadFilter();
+        const lp = this.audioCtx.createBiquadFilter();
+        const gain = this.audioCtx.createGain();
+        const endOffset = points[points.length - 1][0];
+
+        source.buffer = this.getNoiseBuffer();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(lowHz, time);
+        hp.Q.setValueAtTime(0.707, time);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(highHz, time);
+        lp.Q.setValueAtTime(0.707, time);
+
+        this.applyGainEnvelope(gain.gain, time, points);
+
+        source.connect(hp);
+        hp.connect(lp);
+        lp.connect(gain);
+        gain.connect(dest);
+
+        source.start(time);
+        source.stop(time + endOffset + 0.05);
       }
 
       triggerBell(time) {
@@ -955,22 +1004,66 @@
       }
 
       triggerGong(time) {
-        const master = this.audioCtx.createGain(); 
-        master.connect(this.audioCtx.destination); 
-        master.gain.setValueAtTime(0.8, time);
-        
-        // 1. Impact
-        this.playTone(80, 'square', 0.5, 0.6, time, master); 
-        
-        // 2. FM vibration
-        this.playFM(1, 1.414, 2.5, 120, 4.0, 0.5, time, master);
-        
-        // 3. Low-frequency wash
-        const washFrequencies = [120, 210, 320];
-        washFrequencies.forEach((freq, index) => {
-          const volume = 0.3 / (index + 1);
-          this.playTone(freq, 'sine', 4.0, volume, time, master);
+        const lp = this.audioCtx.createBiquadFilter();
+        const master = this.audioCtx.createGain();
+        const limiter = this.audioCtx.createDynamicsCompressor();
+
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(3400, time);
+        lp.Q.setValueAtTime(0.707, time);
+
+        // Clean gain matching the reference gong peak/RMS without waveshaper distortion
+        master.gain.setValueAtTime(1.84, time);
+
+        limiter.threshold.setValueAtTime(-2, time);
+        limiter.knee.setValueAtTime(4, time);
+        limiter.ratio.setValueAtTime(12, time);
+        limiter.attack.setValueAtTime(0.002, time);
+        limiter.release.setValueAtTime(0.12, time);
+
+        lp.connect(master);
+        master.connect(limiter);
+        limiter.connect(this.audioCtx.destination);
+
+        // Stereo modal synthesis modeled from bigtimer.net's reference gong: [fStart, fEnd, pan, amps]
+        const knots = [0.0, 0.08, 0.22, 0.50, 0.95, 1.55, 2.30, 3.15, 3.85];
+        const modes = [
+          [53.8, 52.5, 0.12, [0.066, 0.057, 0.028, 0.063, 0.045, 0.028, 0.005, 0.002, 0.001]],
+          [117.1, 114.8, -0.15, [0.032, 0.030, 0.022, 0.015, 0.011, 0.008, 0.003, 0.001, 0.0]],
+          [153.4, 156.1, 0.22, [0.073, 0.060, 0.073, 0.026, 0.020, 0.009, 0.002, 0.001, 0.0]],
+          [175.0, 176.3, 0.45, [0.036, 0.039, 0.022, 0.010, 0.006, 0.013, 0.006, 0.001, 0.0]],
+          [197.8, 197.8, -0.35, [0.038, 0.042, 0.017, 0.011, 0.031, 0.006, 0.008, 0.002, 0.0]],
+          [215.3, 214.0, 0.20, [0.181, 0.186, 0.066, 0.061, 0.019, 0.027, 0.003, 0.002, 0.0]],
+          [268.5, 265.0, -0.20, [0.045, 0.032, 0.020, 0.018, 0.006, 0.007, 0.004, 0.001, 0.0]],
+          [487.2, 498.0, -0.28, [0.063, 0.055, 0.071, 0.032, 0.040, 0.016, 0.014, 0.005, 0.001]],
+          [515.5, 514.1, -0.38, [0.074, 0.072, 0.165, 0.146, 0.114, 0.073, 0.024, 0.007, 0.001]],
+          [518.1, 515.2, 0.36, [0.048, 0.050, 0.110, 0.095, 0.070, 0.045, 0.016, 0.005, 0.001]],
+          [609.7, 592.2, -0.30, [0.048, 0.053, 0.064, 0.076, 0.032, 0.047, 0.023, 0.005, 0.001]],
+          [609.7, 604.3, 0.34, [0.036, 0.040, 0.048, 0.055, 0.024, 0.020, 0.016, 0.003, 0.0]],
+          [681.0, 682.3, 0.42, [0.025, 0.039, 0.076, 0.035, 0.062, 0.023, 0.007, 0.003, 0.0]],
+          [691.8, 695.8, -0.32, [0.053, 0.057, 0.025, 0.045, 0.046, 0.040, 0.036, 0.006, 0.001]],
+          [794.0, 780.6, 0.18, [0.017, 0.017, 0.026, 0.083, 0.071, 0.026, 0.018, 0.004, 0.001]],
+          [912.5, 907.1, 0.28, [0.006, 0.008, 0.013, 0.016, 0.025, 0.027, 0.019, 0.004, 0.0]],
+          [989.2, 973.0, -0.38, [0.007, 0.007, 0.034, 0.040, 0.046, 0.018, 0.007, 0.005, 0.001]],
+          [1030.9, 1030.9, 0.40, [0.024, 0.029, 0.058, 0.064, 0.021, 0.025, 0.051, 0.002, 0.001]],
+          [1055.1, 1068.6, -0.45, [0.007, 0.009, 0.054, 0.045, 0.049, 0.029, 0.017, 0.004, 0.001]],
+          [1083.4, 1068.6, 0.45, [0.014, 0.017, 0.026, 0.056, 0.064, 0.021, 0.017, 0.004, 0.0]],
+          [1107.6, 1099.5, 0.52, [0.017, 0.020, 0.022, 0.066, 0.066, 0.025, 0.015, 0.004, 0.0]],
+          [1146.6, 1142.6, -0.34, [0.009, 0.011, 0.038, 0.053, 0.033, 0.023, 0.017, 0.003, 0.0]],
+          [1235.5, 1231.4, 0.36, [0.003, 0.004, 0.022, 0.028, 0.024, 0.027, 0.014, 0.003, 0.001]],
+          [1267.8, 1255.7, -0.42, [0.006, 0.008, 0.053, 0.064, 0.067, 0.022, 0.008, 0.001, 0.001]],
+          [1355.2, 1345.8, -0.58, [0.001, 0.001, 0.007, 0.007, 0.039, 0.044, 0.009, 0.003, 0.0]],
+          [1374.1, 1349.9, 0.48, [0.005, 0.006, 0.007, 0.022, 0.042, 0.026, 0.009, 0.003, 0.0]],
+          [1715.9, 1709.2, -0.30, [0.001, 0.001, 0.005, 0.022, 0.018, 0.061, 0.008, 0.001, 0.0]]
+        ];
+        modes.forEach(([f0, f1, pan, amps]) => {
+          this.playModalTone(f0, f1, pan, knots, amps, time, lp);
         });
+
+        // Uncorrelated stereo noise bands: mallet thud, low-mid turbulence, and bronze shimmer wash
+        this.playNoiseBand(65, 300, [[0, 0], [0.004, 0.11], [0.05, 0.04], [0.18, 0]], time, lp);
+        this.playNoiseBand(400, 1100, [[0, 0], [0.12, 0.022], [0.55, 0.048], [1.2, 0.038], [2.1, 0.015], [3.1, 0]], time, lp);
+        this.playNoiseBand(900, 2900, [[0, 0], [0.25, 0.010], [0.65, 0.040], [1.15, 0.068], [1.85, 0.055], [2.60, 0.022], [3.45, 0]], time, lp);
       }
 
       safeGetLocalStorage(key) {

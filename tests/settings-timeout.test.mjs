@@ -35,7 +35,13 @@ const requiredSnippets = [
   "document.getElementById('setting-timeout-repeat').value = this.state.timeoutRepeat",
   "this.state.timeoutSound = document.getElementById('setting-timeout-sound').value",
   "this.state.timeoutRepeat = parseInt(document.getElementById('setting-timeout-repeat').value)",
-  "this.playAlert(this.state.timeoutSound, this.state.timeoutRepeat)"
+  "this.playAlert(this.state.timeoutSound, this.state.timeoutRepeat)",
+  "const spacing = type === 'gong' ? 4.5 : 0.22;",
+  'getNoiseBuffer()',
+  'applyGainEnvelope(param, time, points)',
+  'playModalTone(',
+  'playNoiseBand(',
+  'createDynamicsCompressor()'
 ];
 
 for (const snippet of requiredSnippets) {
@@ -44,6 +50,11 @@ for (const snippet of requiredSnippets) {
     `Expected index.html to include: ${snippet}`
   );
 }
+
+assert.ok(
+  !html.includes('Gong.mp3') && !html.includes('Gong.ogg') && !html.includes('new Audio('),
+  'Expected index.html to synthesize audio without external audio files'
+);
 
 assert.ok(
   html.includes("['start', 'yellow', 'red', 'timeout']"),
