@@ -36,12 +36,15 @@ const requiredSnippets = [
   "this.state.timeoutSound = document.getElementById('setting-timeout-sound').value",
   "this.state.timeoutRepeat = parseInt(document.getElementById('setting-timeout-repeat').value)",
   "this.playAlert(this.state.timeoutSound, this.state.timeoutRepeat)",
-  "const spacing = type === 'gong' ? 4.5 : 0.22;",
+  "const spacing = type === 'gong' ? 4.5 : type === 'bowl' ? 4.0 : 0.22;",
   'getNoiseBuffer()',
   'applyGainEnvelope(param, time, points)',
   'playModalTone(',
   'playNoiseBand(',
-  'createDynamicsCompressor()'
+  'createDynamicsCompressor()',
+  '<option value="bowl">Singing Bowl</option>',
+  "if (type === 'bowl') this.triggerBowl(now + delay);",
+  'triggerBowl(time)'
 ];
 
 for (const snippet of requiredSnippets) {
@@ -50,6 +53,12 @@ for (const snippet of requiredSnippets) {
     `Expected index.html to include: ${snippet}`
   );
 }
+
+assert.equal(
+  html.match(/<option value="bowl">Singing Bowl<\/option>/g)?.length,
+  4,
+  'Expected Singing Bowl option to be available for all four stages'
+);
 
 assert.ok(
   !html.includes('Gong.mp3') && !html.includes('Gong.ogg') && !html.includes('new Audio('),

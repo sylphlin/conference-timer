@@ -63,10 +63,12 @@ The system MUST trigger synthesized audio alerts at four specific stages: **Star
 Audio MUST be synthesized using the Web Audio API (no external files):
 - **Bell**: A crisp Service Desk style sound using additive synthesis (1100Hz base with harmonics).
 - **Gong**: A synthesized stereo bronze gong using 27 modal partials with downward pitch glide, stereo panning, uncorrelated bronze wash noise bands, and a transparent peak limiter (no external files).
+- **Singing Bowl**: A synthesized warm Tibetan singing bowl using beating sine partials and a subtle rim-strike noise burst (no external files).
 
 ### Requirement: Repetition & Spacing
 Alerts MUST support configurable repetition (1, 2, or 3 times) with intelligent spacing:
 - **Bell spacing**: 0.22 seconds.
+- **Singing Bowl spacing**: 4.0 seconds (to prevent chaotic overlap).
 - **Gong spacing**: 4.5 seconds (to prevent chaotic overlap).
 
 ---

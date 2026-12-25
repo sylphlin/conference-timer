@@ -651,6 +651,7 @@
                 <option value="none">N/A</option>
                 <option value="bell">Call Bell</option>
                 <option value="gong">Gong</option>
+                <option value="bowl">Singing Bowl</option>
               </select>
             </td>
             <td>
@@ -686,6 +687,7 @@
                 <option value="none">N/A</option>
                 <option value="bell">Call Bell</option>
                 <option value="gong">Gong</option>
+                <option value="bowl">Singing Bowl</option>
               </select>
             </td>
             <td>
@@ -721,6 +723,7 @@
                 <option value="none">N/A</option>
                 <option value="bell">Call Bell</option>
                 <option value="gong">Gong</option>
+                <option value="bowl">Singing Bowl</option>
               </select>
             </td>
             <td>
@@ -750,6 +753,7 @@
                 <option value="none">N/A</option>
                 <option value="bell">Call Bell</option>
                 <option value="gong">Gong</option>
+                <option value="bowl">Singing Bowl</option>
               </select>
             </td>
             <td>
@@ -906,11 +910,12 @@
         }
         
         const now = this.audioCtx.currentTime;
-        const spacing = type === 'gong' ? 4.5 : 0.22;
+        const spacing = type === 'gong' ? 4.5 : type === 'bowl' ? 4.0 : 0.22;
         for (let i = 0; i < count; i++) {
           const delay = i * spacing;
           if (type === 'bell') this.triggerBell(now + delay);
           if (type === 'gong') this.triggerGong(now + delay);
+          if (type === 'bowl') this.triggerBowl(now + delay);
         }
       }
 
@@ -1001,6 +1006,35 @@
           const volume = 0.4 / (index + 1);
           this.playTone(freq, 'sine', 1.5, volume, time, master);
         });
+      }
+
+      triggerBowl(time) {
+        const master = this.audioCtx.createGain();
+        master.gain.setValueAtTime(0.9, time);
+        master.connect(this.audioCtx.destination);
+
+        // Warm beating Tibetan singing bowl partials
+        const partials = [
+          [256, 3.6, 0.24], [257.8, 3.6, 0.16],
+          [704, 3.2, 0.11], [707.2, 3.1, 0.07],
+          [1284, 2.4, 0.045], [1980, 1.7, 0.02]
+        ];
+        partials.forEach(([freq, dur, vol]) => {
+          const osc = this.audioCtx.createOscillator();
+          const gain = this.audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, time);
+          gain.gain.setValueAtTime(0.0001, time);
+          gain.gain.linearRampToValueAtTime(vol, time + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(time);
+          osc.stop(time + dur + 0.03);
+        });
+
+        // Subtle rim-strike breath for organic attack
+        this.playNoiseBand(560, 960, [[0, 0], [0.004, 0.06], [0.08, 0]], time, master);
       }
 
       triggerGong(time) {
