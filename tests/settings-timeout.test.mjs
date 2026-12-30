@@ -60,6 +60,14 @@ assert.equal(
   'Expected Singing Bowl option to be available for all four stages'
 );
 
+assert.equal(
+  html.match(
+    /<option value="none">N\/A<\/option>\s*<option value="bell">Call Bell<\/option>\s*<option value="bowl">Singing Bowl<\/option>\s*<option value="gong">Gong<\/option>/g
+  )?.length,
+  4,
+  'Expected all four sound dropdowns to order options as N/A, Call Bell, Singing Bowl, Gong'
+);
+
 assert.ok(
   !html.includes('Gong.mp3') && !html.includes('Gong.ogg') && !html.includes('new Audio('),
   'Expected index.html to synthesize audio without external audio files'

@@ -26,7 +26,7 @@ A sleek, high-performance web application designed for conference speakers and o
   - **Timeout Indicator**: Dark Grey area indicating the zero point.
 - **Alert System**:
   - **Stages**: Start, Yellow, Red.
-  - **Sound Types**: N/A, Bell (Service Desk style), Gong (Synthesized bronze gong), Singing Bowl (Warm beating bowl).
+  - **Sound Types**: N/A, Bell (Service Desk style), Singing Bowl (Warm beating bowl), Gong (Synthesized bronze gong).
   - **Repetition**: Alerts can repeat 1, 2, or 3 times with intelligent spacing (0.22s for Bell, 4.0s for Singing Bowl, 4.5s for Gong).
 - **Overtime Behavior**:
   - Displays `+MM:SS` format.
